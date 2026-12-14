@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f4f1">
+  <title>Мини-CRM мастера</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #24211f;
+      background: #f7f4f1;
+      --accent: #8d5d73;
+      --accent-dark: #70455a;
+      --muted: #77716d;
+      --line: #e9e3df;
+      --card: #fff;
+      --danger: #b64242;
+    }
+
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: #f7f4f1; }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+
+    .app {
+      width: min(100%, 620px);
+      min-height: 100vh;
+      margin: 0 auto;
+      padding: 22px 16px calc(92px + env(safe-area-inset-bottom));
+    }
+
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 4px 0 22px;
+    }
+
+    h1 { margin: 0; font-size: 26px; line-height: 1.2; }
+    .subtitle { margin-top: 6px; color: var(--muted); font-size: 14px; }
+    .date-label {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: #fff;
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .notice {
+      display: none;
+      margin: 0 0 14px;
+      padding: 12px 14px;
+      border: 1px solid #f0c9c9;
+      border-radius: 12px;
+      background: #fff1f1;
+      color: var(--danger);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    .notice.visible { display: block; }
+
+    .section-heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 18px 0 12px;
+    }
+    .section-heading h2 { margin: 0; font-size: 18px; }
+    .count { color: var(--muted); font-size: 13px; }
+
+    .primary, .secondary, .icon-button {
+      border: 0;
+      border-radius: 12px;
+      transition: transform .05s ease, opacity .15s ease;
+    }
+    .primary:active, .secondary:active, .icon-button:active { transform: scale(.98); }
+    .primary {
+      padding: 12px 15px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 650;
+    }
+    .primary:hover { background: var(--accent-dark); }
+    .primary:disabled { opacity: .55; cursor: wait; }
+    .secondary { padding: 10px 13px; background: #f1e9ed; color: var(--accent-dark); font-weight: 600; }
+    .toolbar { margin: 6px 0 14px; }
+    .list { display: grid; gap: 10px; }
+
+    .card {
+      padding: 14px;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--card);
+      box-shadow: 0 2px 8px rgba(50, 32, 23, .025);
+    }
+
+    .appointment { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: start; }
+    .time {
+      padding: 8px 5px;
+      border-radius: 10px;
+      background: #f7f0f3;
+      color: var(--accent-dark);
+      font-weight: 700;
+      text-align: center;
+    }
+    .item-title { font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+    .item-meta { margin-top: 5px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .status {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #eef5ee;
+      color: #436848;
+      font-size: 11px;
+      font-weight: 650;
+    }
+    .empty, .loading {
+      padding: 28px 16px;
+      border: 1px dashed #ded5d0;
+      border-radius: 16px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.45;
+    }
+    .service-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .service-price { color: var(--accent-dark); font-weight: 700; white-space: nowrap; }
+
+    .form-card { margin-top: 18px; }
+    .form-card h3 { margin: 0 0 14px; font-size: 17px; }
+    .field { display: grid; gap: 6px; margin-bottom: 12px; }
+    .field label { color: #5f5854; font-size: 13px; font-weight: 600; }
+    .field input, .field select {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid #ddd5d0;
+      border-radius: 11px;
+      background: #fff;
+      color: #24211f;
+      outline: none;
+    }
+    .field input:focus, .field select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(141, 93, 115, .12);
+    }
+    .form-error { min-height: 18px; margin: 0 0 8px; color: var(--danger); font-size: 13px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .bottom-nav {
+      position: fixed;
+      z-index: 5;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: min(100%, 620px);
+      margin: 0 auto;
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--line);
+      background: rgba(255, 255, 255, .96);
+      backdrop-filter: blur(12px);
+    }
+    .nav-button {
+      min-height: 48px;
+      border: 0;
+      border-radius: 12px;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 650;
+    }
+    .nav-button.active { background: #f5edf1; color: var(--accent-dark); }
+
+    .modal-backdrop {
+      position: fixed;
+      z-index: 10;
+      inset: 0;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(25, 20, 22, .42);
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: min(100%, 580px);
+      max-height: min(88vh, 720px);
+      overflow: auto;
+      padding: 18px;
+      border-radius: 20px;
+      background: #fff;
+      box-shadow: 0 15px 50px rgba(0, 0, 0, .18);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .modal-header h2 { margin: 0; font-size: 19px; }
+    .icon-button { width: 36px; height: 36px; background: #f3efed; color: #514a46; font-size: 20px; }
+    .hidden { display: none !important; }
+    .client-fields { padding: 12px; margin: 0 0 12px; border-radius: 12px; background: #faf7f5; }
+
+    @media (min-width: 560px) {
+      .app { padding-top: 30px; }
+      .modal-backdrop { align-items: center; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1 id="greeting">Моя запись</h1>
+        <div class="subtitle">Управление расписанием и услугами</div>
+      </div>
+      <div class="date-label" id="dateLabel"></div>
+    </header>
+
+    <div id="notice" class="notice" role="alert"></div>
+
+    <section id="appointmentsSection">
+      <div class="section-heading">
+        <h2>Записи на сегодня</h2>
+        <span class="count" id="appointmentCount"></span>
+      </div>
+      <div class="toolbar">
+        <button class="primary" id="newAppointmentButton" type="button">+ Новая запись</button>
+      </div>
+      <div class="list" id="appointmentsList">
+        <div class="loading">Загружаем записи…</div>
+      </div>
+    </section>
+
+    <section id="servicesSection" class="hidden">
+      <div class="section-heading">
+        <h2>Мои услуги</h2>
+        <span class="count" id="serviceCount"></span>
+      </div>
+      <div class="list" id="servicesList">
+        <div class="loading">Загружаем услуги…</div>
+      </div>
+
+      <form class="card form-card" id="serviceForm">
+        <h3>Добавить услугу</h3>
+        <div class="field">
+          <label for="serviceTitle">Название</label>
+          <input id="serviceTitle" name="title" type="text" maxlength="120" placeholder="Например, маникюр" required>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="servicePrice">Цена, ₽</label>
+            <input id="servicePrice" name="price" type="number" min="0" step="0.01" placeholder="1500" required>
+          </div>
+          <div class="field">
+            <label for="serviceDuration">Длительность, мин</label>
+            <input id="serviceDuration" name="duration_min" type="number" min="1" max="1440" step="1" placeholder="60" required>
+          </div>
+        </div>
+        <p class="form-error" id="serviceError" aria-live="polite"></p>
+        <button class="primary" id="saveServiceButton" type="submit">Сохранить услугу</button>
+      </form>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Основная навигация">
+    <button class="nav-button active" type="button" data-tab="appointments">Записи</button>
+    <button class="nav-button" type="button" data-tab="services">Услуги</button>
+  </nav>
+
+  <div class="modal-backdrop" id="appointmentModal" role="dialog" aria-modal="true" aria-labelledby="appointmentModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="appointmentModalTitle">Новая запись</h2>
+        <button class="icon-button" id="closeAppointmentModal" type="button" aria-label="Закрыть">×</button>
+      </div>
+      <form id="appointmentForm">
+        <div class="field">
+          <label for="appointmentClient">Клиент</label>
+          <select id="appointmentClient">
+            <option value="">Загрузка клиентов…</option>
+          </select>
+        </div>
+        <div id="newClientFields" class="client-fields hidden">
+          <div class="field">
+            <label for="newClientName">Имя клиента</label>
+            <input id="newClientName" type="text" maxlength="120" autocomplete="name" placeholder="Имя" required>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label for="newClientPhone">Телефон</label>
+            <input id="newClientPhone" type="tel" maxlength="40" autocomplete="tel" placeholder="+7 900 000-00-00">
+          </div>
+        </div>
+        <div class="field">
+          <label for="appointmentService">Услуга</label>
+          <select id="appointmentService" required>
+            <option value="">Выберите услугу</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="appointmentTime">Дата и время</label>
+          <input id="appointmentTime" type="datetime-local" required>
+        </div>
+        <p class="form-error" id="appointmentError" aria-live="polite"></p>
+        <button class="primary" id="saveAppointmentButton" type="submit">Создать запись</button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://xiwdkllgqxllplpwrzox.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_759w3JxFRbOaDXaKABoc1Q_c_Dn6S-6";
+
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const tg = window.Telegram?.WebApp;
+
+    let currentMaster = null;
+    let servicesCache = [];
+    let clientsCache = [];
+
+    const $ = (id) => document.getElementById(id);
+
+    function showNotice(message) {
+      $("notice").textContent = message;
+      $("notice").classList.add("visible");
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (char) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+      })[char]);
+    }
+
+    function formatMoney(value) {
+      return new Intl.NumberFormat("ru-RU", {
+        style: "currency", currency: "RUB", maximumFractionDigits: 2
+      }).format(Number(value) || 0);
+    }
+
+    function getTodayRange() {
+      const now = new Date();
+      return {
+        start: new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString(),
+        end: new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString()
+      };
+    }
+
+    function formatTime(value) {
+      return new Intl.DateTimeFormat("ru-RU", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+    }
+
+    function plural(number, one, few, many) {
+      const n = Math.abs(number) % 100;
+      const last = n % 10;
+      if (n > 10 && n < 20) return many;
+      if (last > 1 && last < 5) return few;
+      if (last === 1) return one;
+      return many;
+    }
+
+    function statusLabel(status) {
+      return ({
+        booked: "Запланирована",
+        completed: "Завершена",
+        cancelled: "Отменена",
+        no_show: "Не пришёл"
+      })[status] || status;
+    }
+
+    function readableError(error) {
+      const message = error?.message || String(error);
+      if (message.includes("Failed to fetch")) return "Не удалось подключиться к Supabase. Проверьте URL и ключ.";
+      return message;
+    }
+
+    async function getOrCreateMaster() {
+      const telegramUser = tg?.initDataUnsafe?.user;
+      const telegramId = telegramUser?.id ?? 12345;
+      const defaultName = [telegramUser?.first_name, telegramUser?.last_name].filter(Boolean).join(" ") || "Мастер";
+
+      const { data: existing, error: selectError } = await supabaseClient
+        .from("masters").select("*").eq("telegram_id", telegramId).maybeSingle();
+
+      if (selectError) throw selectError;
+      if (existing) return existing;
+
+      const { data: created, error: insertError } = await supabaseClient
+        .from("masters")
+        .insert({ telegram_id: telegramId, name: defaultName })
+        .select("*").single();
+
+      if (!insertError) return created;
+
+      const { data: racedMaster, error: racedError } = await supabaseClient
+        .from("masters").select("*").eq("telegram_id", telegramId).maybeSingle();
+
+      if (racedError || !racedMaster) throw insertError;
+      return racedMaster;
+    }
+
+    async function loadAppointments() {
+      const list = $("appointmentsList");
+      list.innerHTML = '<div class="loading">Загружаем записи…</div>';
+      const { start, end } = getTodayRange();
+
+      const { data, error } = await supabaseClient
+        .from("appointments")
+        .select("id, appointment_time, status, clients(name, phone), services(title, price, duration_min)")
+        .eq("master_id", currentMaster.id)
+        .gte("appointment_time", start)
+        .lt("appointment_time", end)
+        .order("appointment_time", { ascending: true });
+
+      if (error) throw error;
+      $("appointmentCount").textContent = `${data.length} ${plural(data.length, "запись", "записи", "записей")}`;
+
+      if (!data.length) {
+        list.innerHTML = '<div class="empty">На сегодня записей пока нет.<br>Нажмите «+ Новая запись», чтобы добавить.</div>';
+        return;
+      }
+
+      list.innerHTML = data.map((appointment) => {
+        const client = appointment.clients;
+        const service = appointment.services;
+        return `
+          <article class="card appointment">
+            <div class="time">${escapeHtml(formatTime(appointment.appointment_time))}</div>
+            <div>
+              <div class="item-title">${escapeHtml(client?.name || "Клиент")}</div>
+              <div class="item-meta">
+                ${escapeHtml(service?.title || "Услуга")}
+                ${service?.price != null ? ` · ${escapeHtml(formatMoney(service.price))}` : ""}
+                ${client?.phone ? `<br>${escapeHtml(client.phone)}` : ""}
+              </div>
+              <span class="status">${escapeHtml(statusLabel(appointment.status))}</span>
+            </div>
+          </article>`;
+      }).join("");
+    }
+
+    async function loadServices() {
+      $("servicesList").innerHTML = '<div class="loading">Загружаем услуги…</div>';
+      const { data, error } = await supabaseClient
+        .from("services")
+        .select("id, title, price, duration_min")
+        .eq("master_id", currentMaster.id)
+        .order("title", { ascending: true });
+
+      if (error) throw error;
+      servicesCache = data;
+      $("serviceCount").textContent = `${data.length} ${plural(data.length, "услуга", "услуги", "услуг")}`;
+
+      $("servicesList").innerHTML = data.length
+        ? data.map((service) => `
+            <article class="card service-row">
+              <div>
+                <div class="item-title">${escapeHtml(service.title)}</div>
+                <div class="item-meta">${Number(service.duration_min)} мин.</div>
+              </div>
+              <div class="service-price">${escapeHtml(formatMoney(service.price))}</div>
+            </article>`).join("")
+        : '<div class="empty">Список услуг пуст. Добавьте первую услугу ниже.</div>';
+    }
+
+    async function loadClients() {
+      const { data, error } = await supabaseClient
+        .from("clients")
+        .select("id, name, phone")
+        .order("name", { ascending: true });
+      if (error) throw error;
+      clientsCache = data;
+    }
+
+    function updateClientSelect() {
+      const select = $("appointmentClient");
+      const options = clientsCache.map((client) =>
+        `<option value="${escapeHtml(client.id)}">${escapeHtml(client.name)}${client.phone ? " · " + escapeHtml(client.phone) : ""}</option>`
+      ).join("");
+
+      select.innerHTML = '<option value="">— Новый клиент —</option>' + options;
+      select.value = "";
+      $("newClientFields").classList.remove("hidden");
+      $("newClientName").required = true;
+    }
+
+    function updateServiceSelect() {
+      const select = $("appointmentService");
+      select.innerHTML = servicesCache.length
+        ? '<option value="">Выберите услугу</option>' + servicesCache.map((service) =>
+            `<option value="${escapeHtml(service.id)}">${escapeHtml(service.title)} · ${escapeHtml(formatMoney(service.price))}</option>`
+          ).join("")
+        : '<option value="">Сначала добавьте услугу во вкладке «Услуги»</option>';
+    }
+
+    async function openAppointmentModal() {
+      $("appointmentError").textContent = "";
+      $("appointmentForm").reset();
+      $("newClientFields").classList.remove("hidden");
+      $("newClientName").required = true;
+      updateServiceSelect();
+      $("appointmentModal").classList.add("open");
+
+      try {
+        await loadClients();
+        updateClientSelect();
+      } catch (error) {
+        // При ошибке списка всё равно оставляем ручной ввод нового клиента доступным.
+        $("appointmentClient").innerHTML = '<option value="">— Новый клиент —</option>';
+        $("newClientFields").classList.remove("hidden");
+        $("newClientName").required = true;
+        $("appointmentError").textContent = `Не удалось загрузить клиентов; можно ввести нового вручную. ${readableError(error)}`;
+      }
+    }
+
+    function closeAppointmentModal() {
+      $("appointmentModal").classList.remove("open");
+    }
+
+    async function handleServiceSubmit(event) {
+      event.preventDefault();
+      const formElement = event.currentTarget;
+      const errorBox = $("serviceError");
+      const button = $("saveServiceButton");
+      errorBox.textContent = "";
+
+      const formData = new FormData(formElement);
+      const title = String(formData.get("title") || "").trim();
+      const price = Number(formData.get("price"));
+      const duration = Number(formData.get("duration_min"));
+
+      if (!title || !Number.isFinite(price) || price < 0 || !Number.isInteger(duration) || duration < 1) {
+        errorBox.textContent = "Проверьте название, цену и длительность.";
+        return;
+      }
+
+      button.disabled = true;
+      try {
+        const { error } = await supabaseClient.from("services").insert({
+          master_id: currentMaster.id,
+          title,
+          price,
+          duration_min: duration
+        });
+        if (error) throw error;
+
+        formElement.reset();
+        await loadServices();
+        updateServiceSelect();
+      } catch (error) {
+        errorBox.textContent = readableError(error);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    async function handleAppointmentSubmit(event) {
+      event.preventDefault();
+      const errorBox = $("appointmentError");
+      const button = $("saveAppointmentButton");
+      errorBox.textContent = "";
+
+      const clientId = $("appointmentClient").value;
+      const serviceId = $("appointmentService").value;
+      const localTime = $("appointmentTime").value;
+
+      if (!serviceId || !localTime) {
+        errorBox.textContent = "Выберите услугу и дату со временем.";
+        return;
+      }
+
+      const service = servicesCache.find((item) => item.id === serviceId);
+      const startsAt = new Date(localTime);
+      if (!service || Number.isNaN(startsAt.getTime())) {
+        errorBox.textContent = "Выберите услугу и корректное время.";
+        return;
+      }
+
+      button.disabled = true;
+      try {
+        let finalClientId = clientId;
+
+        if (!finalClientId) {
+          const name = $("newClientName").value.trim();
+          const phone = $("newClientPhone").value.trim();
+
+          if (!name) {
+            $("newClientName").focus();
+            throw new Error("Введите имя нового клиента.");
+          }
+
+          // По исходной схеме clients.telegram_id обязателен.
+          // Для клиента без Telegram ID сохраняем техническое значение, уникальное для его записи.
+          const fallbackTelegramId = -Date.now();
+          const { data: newClient, error: clientError } = await supabaseClient
+            .from("clients")
+            .insert({
+              telegram_id: fallbackTelegramId,
+              name,
+              phone: phone || null
+            })
+            .select("id")
+            .single();
+
+          if (clientError) throw clientError;
+          finalClientId = newClient.id;
+        }
+
+        const { error } = await supabaseClient.from("appointments").insert({
+          master_id: currentMaster.id,
+          client_id: finalClientId,
+          service_id: serviceId,
+          appointment_time: startsAt.toISOString(),
+          status: "booked",
+          notified: false
+        });
+        if (error) throw error;
+
+        closeAppointmentModal();
+        await loadAppointments();
+      } catch (error) {
+        errorBox.textContent = readableError(error);
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    function switchTab(tab) {
+      const appointmentsActive = tab === "appointments";
+      $("appointmentsSection").classList.toggle("hidden", !appointmentsActive);
+      $("servicesSection").classList.toggle("hidden", appointmentsActive);
+      document.querySelectorAll(".nav-button").forEach((button) => {
+        button.classList.toggle("active", button.dataset.tab === tab);
+      });
+    }
+
+    async function init() {
+      $("dateLabel").textContent = new Intl.DateTimeFormat("ru-RU", {
+        weekday: "short", day: "numeric", month: "short"
+      }).format(new Date());
+
+      if (tg) {
+        tg.ready();
+        tg.expand();
+        try { tg.setHeaderColor("#f7f4f1"); } catch (_) {}
+        try { tg.setBackgroundColor("#f7f4f1"); } catch (_) {}
+      }
+
+      if (!SUPABASE_URL.startsWith("https://") || SUPABASE_URL.includes("YOUR_PROJECT") ||
+          !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.includes("YOUR_SUPABASE")) {
+        showNotice("Укажите SUPABASE_URL и SUPABASE_ANON_KEY в начале JavaScript-кода.");
+        $("appointmentsList").innerHTML = '<div class="empty">Подключите проект Supabase, чтобы загрузить данные.</div>';
+        $("servicesList").innerHTML = '<div class="empty">Подключите проект Supabase, чтобы загрузить данные.</div>';
+        return;
+      }
+
+      try {
+        currentMaster = await getOrCreateMaster();
+        $("greeting").textContent = currentMaster.name ? `Здравствуйте, ${currentMaster.name}` : "Моя запись";
+        await Promise.all([loadAppointments(), loadServices()]);
+      } catch (error) {
+        showNotice(`Ошибка загрузки: ${readableError(error)}`);
+        $("appointmentsList").innerHTML = '<div class="empty">Не удалось загрузить записи.</div>';
+        $("servicesList").innerHTML = '<div class="empty">Не удалось загрузить услуги.</div>';
+      }
+    }
+
+    document.querySelectorAll(".nav-button").forEach((button) => {
+      button.addEventListener("click", () => switchTab(button.dataset.tab));
+    });
+
+    $("newAppointmentButton").addEventListener("click", openAppointmentModal);
+    $("closeAppointmentModal").addEventListener("click", closeAppointmentModal);
+    $("appointmentModal").addEventListener("click", (event) => {
+      if (event.target === $("appointmentModal")) closeAppointmentModal();
+    });
+    $("appointmentClient").addEventListener("change", (event) => {
+      const isNewClient = !event.target.value;
+      $("newClientFields").classList.toggle("hidden", !isNewClient);
+      $("newClientName").required = isNewClient;
+    });
+    $("serviceForm").addEventListener("submit", handleServiceSubmit);
+    $("appointmentForm").addEventListener("submit", handleAppointmentSubmit);
+
+    init();
+  </script>
+</body>
+</html>
