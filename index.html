@@ -861,7 +861,7 @@
       const botUsername = tg?.initDataUnsafe?.bot?.username;
       // Подставьте username своего бота. Telegram startapp-ссылка открывает Mini App,
       // если Mini App настроен в BotFather; параметр master передаёт ID сервиса.
-      const username = botUsername || "YOUR_BOT_USERNAME";
+      const username = botUsername || "https://t.me.every_master_crmbot";
       const link = `https://t.me/${username}?startapp=${encodeURIComponent("master_" + master.telegram_id)}`;
       try {
         await navigator.clipboard.writeText(link);
