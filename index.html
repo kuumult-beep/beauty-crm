@@ -857,9 +857,10 @@
       }
     }
 async function copyBookingLink() {
-  const botUsername = tg?.initDataUnsafe?.bot?.username;
-  const username = botUsername || "every_master_crmbot";
-  const link = `https://t.me/${username}?startapp=${encodeURIComponent("master_" + master.telegram_id)}`;
+  const base = "https://kuumult-beep" + ".github.io" + "/beauty-crm/";
+const link = base + "?master=" + master.telegram_id;
+
+  
   try {
     await navigator.clipboard.writeText(link);
   } catch (_) {
