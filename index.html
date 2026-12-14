@@ -856,16 +856,15 @@
         button.disabled = false;
       }
     }
+async function copyBookingLink() {
+  const botUsername = tg?.initDataUnsafe?.bot?.username;
+  const username = botUsername || "every_master_crmbot";
+  const link = `https://t.me/${username}?startapp=${encodeURIComponent("master_" + master.telegram_id)}`;
+  try {
+    await navigator.clipboard.writeText(link);
+  } catch (_) {
 
-    async function copyBookingLink() {
-      const botUsername = tg?.initDataUnsafe?.bot?.username;
-      // Подставьте username своего бота. Telegram startapp-ссылка открывает Mini App,
-      // если Mini App настроен в BotFather; параметр master передаёт ID сервиса.
-      const username = botUsername || "https://t.me.every_master_crmbot";
-      const link = `https://t.me/${username}?startapp=${encodeURIComponent("master_" + master.telegram_id)}`;
-      try {
-        await navigator.clipboard.writeText(link);
-      } catch (_) {
+ 
         const temp = document.createElement("textarea");
         temp.value = link;
         temp.style.position = "fixed";
